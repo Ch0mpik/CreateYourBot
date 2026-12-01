@@ -1,6 +1,5 @@
 # BotFactory — AI-powered Telegram bot builder
 # Language: Python 3.11+ | File: main.py | Target: Linux / Railway / VPS
-
 import asyncio
 import logging
 from aiogram import Bot, Dispatcher
@@ -11,7 +10,7 @@ from aiogram.enums import ParseMode
 from config import BOT_TOKEN
 from database import init_db
 from middleware import RegistrationMiddleware
-from handlers import start, create, payment, admin, tiktok
+from handlers import start, create, payment, admin, tiktok, crypto_payment
 
 logging.basicConfig(
     level=logging.INFO,
@@ -27,15 +26,14 @@ async def main():
     )
     dp = Dispatcher(storage=MemoryStorage())
 
-    # Middleware — auto-registers every user who touches the bot
     dp.message.middleware(RegistrationMiddleware())
     dp.callback_query.middleware(RegistrationMiddleware())
 
-    # Routers — admin first so its filters take priority
     dp.include_router(admin.router)
     dp.include_router(start.router)
     dp.include_router(create.router)
     dp.include_router(payment.router)
+    dp.include_router(crypto_payment.router)
     dp.include_router(tiktok.router)
 
     await init_db()

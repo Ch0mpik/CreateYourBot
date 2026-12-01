@@ -69,6 +69,10 @@ def kb_premium() -> InlineKeyboardMarkup:
         callback_data="pay_stars_3m"
     ))
     b.row(InlineKeyboardButton(
+        text="💳 Pay with Crypto (USDT)",
+        callback_data="pay_crypto"
+    ))
+    b.row(InlineKeyboardButton(
         text="🎁 Pay with Gift Card",
         callback_data="pay_giftcard"
     ))

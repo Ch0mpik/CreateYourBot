@@ -79,14 +79,16 @@ async def init_db():
         """)
         await db.commit()
 
-        # Safe migration — adds media_banned to existing deployments
-        try:
-            await db.execute(
-                "ALTER TABLE users ADD COLUMN media_banned INTEGER DEFAULT 0"
-            )
-            await db.commit()
-        except Exception:
-            pass  # column already exists
+        # Safe migrations — add new columns to existing deployments
+        for col_sql in [
+            "ALTER TABLE users ADD COLUMN media_banned INTEGER DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN is_lifetime  INTEGER DEFAULT 0",
+        ]:
+            try:
+                await db.execute(col_sql)
+                await db.commit()
+            except Exception:
+                pass  # column already exists
 
 
 # ─── Users ───────────────────────────────────────────────────────────────────
@@ -173,11 +175,14 @@ async def is_premium(user_id: int) -> bool:
     async with aiosqlite.connect(DB) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute(
-            "SELECT is_premium, premium_until FROM users WHERE user_id = ?", (user_id,)
+            "SELECT is_premium, is_lifetime, premium_until FROM users WHERE user_id = ?",
+            (user_id,)
         ) as cur:
             row = await cur.fetchone()
         if not row or not row["is_premium"]:
             return False
+        if row["is_lifetime"]:
+            return True  # lifetime never expires
         if row["premium_until"]:
             until = datetime.strptime(row["premium_until"], "%Y-%m-%d")
             if datetime.now() > until:
@@ -217,6 +222,17 @@ async def grant_premium_days(user_id: int, days: int):
         await db.execute(
             "UPDATE users SET is_premium = 1, premium_until = ? WHERE user_id = ?",
             (until, user_id)
+        )
+        await db.commit()
+
+
+async def grant_lifetime_premium(user_id: int):
+    """Grant permanent (lifetime) premium — never expires."""
+    async with aiosqlite.connect(DB) as db:
+        await db.execute(
+            "UPDATE users SET is_premium = 1, is_lifetime = 1, premium_until = NULL"
+            " WHERE user_id = ?",
+            (user_id,)
         )
         await db.commit()
 
